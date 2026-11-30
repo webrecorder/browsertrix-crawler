@@ -25,6 +25,11 @@ export type YtdlpOptions = {
   format?: string;
 };
 
+export type YtdlpRequest = {
+  metadata: VideoMetadata;
+  options: YtdlpOptions;
+};
+
 export type YtdlpResponse = {
   formats: YtdlpFormat[];
 };
@@ -62,31 +67,34 @@ export async function ytdlpInfo(
 
 export async function runYtdlp(
   url: string,
-  targetUrl: string,
-  metadata: VideoMetadata[],
+  requests: YtdlpRequest[],
   writer: WARCWriter,
   downloadsDir: string,
-  options: YtdlpOptions = {},
-): Promise<void> {
-  for (const video of metadata) {
-    switch (video.format) {
+): Promise<VideoMetadata[]> {
+  const metadata = [];
+
+  for (const request of requests) {
+    switch (request.metadata.format) {
       case "youtube":
         await ytdlpYoutube(
           url,
-          targetUrl,
-          video.videoId!,
+          request.metadata.url,
+          request.metadata.videoId!,
           writer,
           downloadsDir,
-          options,
+          request.options,
         );
+        metadata.push(request.metadata);
         break;
       default:
         logger.warn("Unrecognized video format passed", {
-          format: video.format,
+          format: request.metadata.format,
           url,
         });
     }
   }
+
+  return metadata;
 }
 
 async function ytdlpYoutube(
