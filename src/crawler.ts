@@ -78,7 +78,7 @@ import { isDisallowedByRobots, setRobotsConfig } from "./util/robots.js";
 import { request } from "undici";
 import { saveSnapshot } from "./util/domsnapshot.js";
 
-import { VideoMetadata, YtdlpOptions, runYtdlp, ytdlpInfo } from "./ytdlp.js";
+import { YtdlpRequest, runYtdlp, ytdlpInfo } from "./ytdlp.js";
 
 const btrixBehaviors = fs.readFileSync(
   new URL(
@@ -886,36 +886,26 @@ export class Crawler {
       });
     };
 
-    const requestYtdlp = async (
-      url: string,
-      targetUrl: string,
-      metadataString: string,
-      ytdlpOptionsString: string,
-    ) => {
-      const metadata: VideoMetadata[] = JSON.parse(metadataString);
-      const ytdlpOptions: YtdlpOptions = JSON.parse(ytdlpOptionsString);
+    const requestYtdlp = async (url: string, requestsString: string) => {
+      const requests: YtdlpRequest[] = JSON.parse(requestsString);
 
       logger.info("Behavior requested yt-dlp", {
         url,
-        targetUrl,
-        metadata,
-        ytdlpOptions,
+        requests,
       });
 
       const infoJson = await ytdlpInfo(url);
 
-      await runYtdlp(
+      const videos = await runYtdlp(
         url,
-        targetUrl,
-        metadata,
+        requests,
         this.browser.recorders[0].writer,
         this.downloadsDir,
-        ytdlpOptions,
       );
 
       const videoInfo = {
         infoJson,
-        videos: [metadata],
+        videos,
       };
 
       if (this.videoInfoWriter) {
