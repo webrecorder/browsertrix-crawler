@@ -15,39 +15,19 @@ type YtdlpFormat = {
   url: string;
 };
 
+export type VideoMetadata = {
+  format: string;
+  url: string;
+  videoId?: string;
+};
+
+export type YtdlpOptions = {
+  format?: string;
+};
+
 export type YtdlpResponse = {
   formats: YtdlpFormat[];
 };
-
-export function isYoutubeVideo(url: string) {
-  return isYoutubeShort(url) || isYoutubeWatchPage(url);
-}
-
-export function isYoutubeShort(url: string) {
-  const parsed = new URL(url);
-  if (
-    parsed.host.match(/(www.)?youtu.be/) &&
-    parsed.pathname.startsWith("/shorts/")
-  ) {
-    return true;
-  }
-  return false;
-}
-
-export function isYoutubeWatchPage(url: string) {
-  const parsed = new URL(url);
-  if (parsed.host.match(/(www.)?youtu.be/)) {
-    return true;
-  }
-  if (parsed.host.match(/(www.)?(youtube.com|youtube-nocookie.com)/)) {
-    return (
-      parsed.pathname === "/watch" ||
-      parsed.pathname.startsWith("/shorts") ||
-      parsed.pathname.startsWith("/embed")
-    );
-  }
-  return false;
-}
 
 export async function ytdlpInfo(
   url: string,
@@ -80,53 +60,46 @@ export async function ytdlpInfo(
   }
 }
 
-export async function maybeYtdlp(
+export async function runYtdlp(
   url: string,
+  targetUrl: string,
+  metadata: VideoMetadata,
   writer: WARCWriter,
   downloadsDir: string,
-): Promise<object | undefined> {
-  // In the future we'll support more sites but right now we only check YouTube
-  if (!isYoutubeVideo(url)) {
-    return;
+  options: YtdlpOptions = {},
+): Promise<void> {
+  switch (metadata.format) {
+    case "youtube":
+      await ytdlpYoutube(
+        url,
+        targetUrl,
+        metadata.videoId!,
+        writer,
+        downloadsDir,
+        options,
+      );
+      break;
+    default:
+      logger.warn("Unrecognized video format passed", {
+        format: metadata.format,
+        url,
+      });
   }
-
-  const metadata = await ytdlpInfo(url);
-  const videos = [];
-  if (metadata) {
-    const video = await ytdlpYoutube(url, writer, downloadsDir);
-    if (video) {
-      videos.push(video);
-    } else {
-      return;
-    }
-  }
-  const videoInfo = {
-    infoJson: metadata,
-    videos,
-  };
-
-  return videoInfo;
 }
 
 async function ytdlpYoutube(
   url: string,
+  targetUrl: string,
+  videoId: string,
   writer: WARCWriter,
   downloadsDir: string,
-): Promise<object | undefined> {
-  const videoId = youtubeId(url);
-  if (videoId === undefined) {
-    logger.info(
-      `Unable to identify video ID for video at URL ${url}; not capturing`,
-    );
-    return;
-  }
-  const fuzzyUrl = `https://youtube.fuzzy.replayweb.page/videoplayback?id=${videoId}`;
-
+  options: YtdlpOptions = {},
+): Promise<void> {
   const videoPath = `${downloadsDir}/${videoId}.mp4`;
   logger.info("Downloading YouTube video", { videoId });
 
   try {
-    await ytdlpDownloadMp4(url, videoPath);
+    await ytdlpDownload(url, videoPath, options);
   } catch (e) {
     logger.error(`Failed to download video at URL ${url}`, e);
     return;
@@ -135,7 +108,7 @@ async function ytdlpYoutube(
   const reader = fs.createReadStream(videoPath);
   const record = WARCRecord.create(
     {
-      url: `https://youtube.fuzzy.replayweb.page/videoplayback?id=${videoId}`,
+      url: targetUrl,
       date: new Date().toISOString(),
       type: "resource",
       warcHeaders: { "Content-Type": "video/mp4" },
@@ -145,57 +118,34 @@ async function ytdlpYoutube(
   writer.writeSingleRecord(record, () => fs.rmSync(videoPath));
 
   logger.info("YouTube video written", { videoId });
-
-  return {
-    format: "youtube",
-    videoId,
-    url: fuzzyUrl,
-  };
 }
 
-export async function ytdlpDownloadMp4(url: string, path: string) {
-  return execFile("yt-dlp", [
+export async function ytdlpDownload(
+  url: string,
+  path: string,
+  options: YtdlpOptions = {},
+) {
+  const args = [
     // --no-js-runtimes followed by --js-runtimes is so that we
     // can skip the default deno runtime and force the use of node.
     "--no-js-runtimes",
     "--js-runtimes",
     "node",
-    "--preset-alias",
+  ];
+
+  if (options.format === "video/mp4") {
     // Downloads best MP4-compatible audio/video and remuxes into
     // a single MP4 file
-    "mp4",
+    args.push("--preset-alias", "mp4");
+  }
+
+  args.push(
     url,
     // Output to a known path
     "--output",
     path,
-  ]);
-}
+  );
 
-export function youtubeId(url: string): string | undefined {
-  const parsed = URL.parse(url);
-  if (!parsed) {
-    return;
-  }
-  // https://youtu.be/videoid
-  if (parsed.hostname.match(/(www.?)youtu.be/)) {
-    return parsed.pathname.replace(/^\//, "");
-  }
-  if (parsed.hostname.match(/(www.)youtube.com/)) {
-    // https://www.youtube.com/watch?v=videoid
-    if (parsed.pathname === "/watch") {
-      return parsed.searchParams.get("v") || undefined;
-    }
-    // https://www.youtube.com/embed/videoid
-    // Note that embedded playlists have a similar, overlapping format:
-    // https://www.youtube.com/embed/videoseries?list=playlistid
-    // We currently do NOT want to capture these.
-    if (parsed.pathname.startsWith("/embed")) {
-      const id = parsed.pathname.replace(/^\/embed\//, "");
-      if (id === "videoseries") {
-        return;
-      } else {
-        return id;
-      }
-    }
-  }
+  logger.info("yt-dlp running with args", { args });
+  return execFile("yt-dlp", args);
 }
