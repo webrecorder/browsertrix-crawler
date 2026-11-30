@@ -63,27 +63,29 @@ export async function ytdlpInfo(
 export async function runYtdlp(
   url: string,
   targetUrl: string,
-  metadata: VideoMetadata,
+  metadata: VideoMetadata[],
   writer: WARCWriter,
   downloadsDir: string,
   options: YtdlpOptions = {},
 ): Promise<void> {
-  switch (metadata.format) {
-    case "youtube":
-      await ytdlpYoutube(
-        url,
-        targetUrl,
-        metadata.videoId!,
-        writer,
-        downloadsDir,
-        options,
-      );
-      break;
-    default:
-      logger.warn("Unrecognized video format passed", {
-        format: metadata.format,
-        url,
-      });
+  for (const video of metadata) {
+    switch (video.format) {
+      case "youtube":
+        await ytdlpYoutube(
+          url,
+          targetUrl,
+          video.videoId!,
+          writer,
+          downloadsDir,
+          options,
+        );
+        break;
+      default:
+        logger.warn("Unrecognized video format passed", {
+          format: video.format,
+          url,
+        });
+    }
   }
 }
 

@@ -899,7 +899,7 @@ export class Crawler {
       metadataString: string,
       ytdlpOptionsString: string,
     ) => {
-      const metadata: VideoMetadata = JSON.parse(metadataString);
+      const metadata: VideoMetadata[] = JSON.parse(metadataString);
       const ytdlpOptions: YtdlpOptions = JSON.parse(ytdlpOptionsString);
 
       logger.info("Behavior requested yt-dlp", {
@@ -912,7 +912,7 @@ export class Crawler {
       const infoJson = await ytdlpInfo(url);
 
       await runYtdlp(
-        metadata.url,
+        url,
         targetUrl,
         metadata,
         this.browser.recorders[0].writer,
