@@ -78,7 +78,7 @@ import { isDisallowedByRobots, setRobotsConfig } from "./util/robots.js";
 import { request } from "undici";
 import { saveSnapshot } from "./util/domsnapshot.js";
 
-import { YtdlpResponse, maybeYtdlp } from "./ytdlp.js";
+import { VideoMetadata, YtdlpOptions, runYtdlp, ytdlpInfo } from "./ytdlp.js";
 
 const btrixBehaviors = fs.readFileSync(
   new URL(
@@ -843,7 +843,7 @@ export class Crawler {
   }
 
   async setupPage(opts: WorkerState) {
-    const { page, cdp, workerid, frameIdToExecId, frameUrls, recorder } = opts;
+    const { page, cdp, workerid, frameIdToExecId, recorder } = opts;
 
     const addLink = async (url: string, alwaysObeyScope: boolean = false) => {
       const { seedId, depth, extraHops = 0, logDetails } = opts.data;
@@ -886,6 +886,57 @@ export class Crawler {
       });
     };
 
+    const requestYtdlp = async (
+      url: string,
+      targetUrl: string,
+      metadataString: string,
+      ytdlpOptionsString: string,
+    ) => {
+      const metadata: VideoMetadata = JSON.parse(metadataString);
+      const ytdlpOptions: YtdlpOptions = JSON.parse(ytdlpOptionsString);
+
+      logger.info("Behavior requested yt-dlp", {
+        url,
+        targetUrl,
+        metadata,
+        ytdlpOptions,
+      });
+
+      const infoJson = await ytdlpInfo(url);
+
+      await runYtdlp(
+        metadata.url,
+        targetUrl,
+        metadata,
+        this.browser.recorders[0].writer,
+        this.downloadsDir,
+        ytdlpOptions,
+      );
+
+      const videoInfo = {
+        infoJson,
+        videos: [metadata],
+      };
+
+      if (this.videoInfoWriter) {
+        const videoJson = JSON.stringify(videoInfo);
+        this.videoInfoWriter.writeNewResourceRecord(
+          {
+            buffer: new TextEncoder().encode(videoJson),
+            resourceType: "videoinfo",
+            contentType: "application/json",
+            url: url,
+          },
+          {
+            resource: "videoinfo",
+            type: "videoinfo",
+            url: url,
+          },
+          "recorder",
+        );
+      }
+    };
+
     await this.browser.setupPage({ page, cdp });
 
     await cdp.send("Runtime.addBinding", {
@@ -903,10 +954,6 @@ export class Crawler {
       const { workerid } = opts;
 
       iframeContexts.add(contextId);
-
-      if (event.payload !== "about:blank") {
-        frameUrls.push(event.payload);
-      }
 
       if (linksStarted || behaviorsStarted) {
         const processNewIframe = async () => {
@@ -1138,6 +1185,8 @@ self.__bx_behaviors.selectMainBehavior();
       },
     );
 
+    await page.exposeFunction(BxFunctionBindings.RequestYtdlp, requestYtdlp);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await page.exposeFunction(BxFunctionBindings.InitFlow, (params: any) => {
       return initFlow(params, recorder, cdp, this.crawlState, workerid);
@@ -1252,24 +1301,6 @@ self.__bx_behaviors.selectMainBehavior();
       logDetails,
     );
     return "";
-  }
-
-  async queueYoutubeMedia(seedId: number, metadata: YtdlpResponse) {
-    const urls = metadata.formats
-      .filter((format) => {
-        return format.protocol === "https";
-      })
-      .map((format) => format.url);
-
-    logger.info(`Queueing YouTube URLs: ${urls.join(", ")}`);
-
-    await this.queueInScopeUrls({
-      seedId,
-      urls,
-      depth: 0,
-      extraHops: 0,
-      noOOS: this.params.alwaysAddBehaviorLinks,
-    });
   }
 
   async crawlPage(opts: WorkerState): Promise<void> {
@@ -1430,44 +1461,9 @@ self.__bx_behaviors.selectMainBehavior();
 
     await this.awaitPageExtraDelay(opts);
 
-    await this.checkFramesForVideo(opts);
-
     // wait for any browser network fetches to finish before moving on to another page
     if (recorder) {
       await recorder.browserFetchQ.onIdle();
-    }
-  }
-
-  async checkFramesForVideo(opts: WorkerState) {
-    if (!this.params.ytdlpCapture) {
-      return;
-    }
-
-    const { frameUrls } = opts;
-    for (const frame of frameUrls) {
-      const videoInfo = await maybeYtdlp(
-        frame,
-        this.browser.recorders[0].writer,
-        this.downloadsDir,
-      );
-      if (videoInfo && this.videoInfoWriter) {
-        const videoJson = JSON.stringify(videoInfo);
-
-        this.videoInfoWriter.writeNewResourceRecord(
-          {
-            buffer: new TextEncoder().encode(videoJson),
-            resourceType: "videoinfo",
-            contentType: "application/json",
-            url: frame,
-          },
-          {
-            resource: "videoinfo",
-            type: "videoinfo",
-            url: frame,
-          },
-          "recorder",
-        );
-      }
     }
   }
 
