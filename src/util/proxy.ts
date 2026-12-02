@@ -301,11 +301,7 @@ export function addDecompressInterceptor(dispatcher: Dispatcher) {
   return dispatcher.compose(decompress);
 }
 
-export function getProxyDispatcher(
-  url: string,
-  withRedirect = true,
-  withDecompression = true,
-) {
+export function getProxyForUrl(url: string): ProxyEntry | null {
   let proxyEntry: ProxyEntry | null = null;
 
   // find url match by regex first
@@ -315,8 +311,16 @@ export function getProxyDispatcher(
     }
   }
 
+  return proxyEntry || defaultProxyEntry;
+}
+
+export function getProxyDispatcher(
+  url: string,
+  withRedirect = true,
+  withDecompression = true,
+) {
   const { dispatcher, redirectDispatcher, decompressRedirectDispatcher } =
-    proxyEntry || defaultProxyEntry || globalDispatchers;
+    getProxyForUrl(url) || globalDispatchers;
 
   // if default proxy set, return dispatcher from default proxy, otherwise a default dispatcher
   if (withDecompression && withRedirect) {
