@@ -896,11 +896,14 @@ export class Crawler {
 
       const infoJson = await ytdlpInfo(url);
 
+      const cookies = await this.browser.cookiesAsNetscapeText();
+
       const videos = await runYtdlp(
         url,
         requests,
         this.browser.recorders[0].writer,
         this.downloadsDir,
+        cookies,
       );
 
       const videoInfo = {
