@@ -1,5 +1,7 @@
 import child_process from "child_process";
 import fs from "fs";
+import { join } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
 import util from "util";
 
 import { logger } from "./util/logger.js";
@@ -70,8 +72,16 @@ export async function runYtdlp(
   requests: YtdlpRequest[],
   writer: WARCWriter,
   downloadsDir: string,
+  cookies: string | undefined,
 ): Promise<VideoMetadata[]> {
   const metadata = [];
+
+  let cookiedir;
+  let cookiefile;
+  if (cookies) {
+    cookiedir = await mkdtemp(join(downloadsDir, "cookies-"));
+    cookiefile = join(cookiedir, "cookies.txt");
+  }
 
   for (const request of requests) {
     switch (request.metadata.format) {
@@ -82,6 +92,7 @@ export async function runYtdlp(
           request.metadata.videoId!,
           writer,
           downloadsDir,
+          cookiefile,
           request.options,
         );
         metadata.push(request.metadata);
@@ -94,6 +105,10 @@ export async function runYtdlp(
     }
   }
 
+  if (cookiedir) {
+    await rm(cookiedir, { recursive: true });
+  }
+
   return metadata;
 }
 
@@ -103,13 +118,14 @@ async function ytdlpYoutube(
   videoId: string,
   writer: WARCWriter,
   downloadsDir: string,
+  cookies: string | undefined,
   options: YtdlpOptions = {},
 ): Promise<void> {
   const videoPath = `${downloadsDir}/${videoId}.mp4`;
   logger.info("Downloading YouTube video", { videoId });
 
   try {
-    await ytdlpDownload(url, videoPath, options);
+    await ytdlpDownload(url, videoPath, cookies, options);
   } catch (e) {
     logger.error(`Failed to download video at URL ${url}`, e);
     return;
@@ -133,6 +149,7 @@ async function ytdlpYoutube(
 export async function ytdlpDownload(
   url: string,
   path: string,
+  cookies: string | undefined,
   options: YtdlpOptions = {},
 ) {
   const args = [
@@ -147,6 +164,10 @@ export async function ytdlpDownload(
     // Downloads best MP4-compatible audio/video and remuxes into
     // a single MP4 file
     args.push("--preset-alias", "mp4");
+  }
+
+  if (cookies) {
+    args.push("--cookies", cookies);
   }
 
   args.push(
