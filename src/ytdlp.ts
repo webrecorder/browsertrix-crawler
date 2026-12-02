@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import util from "util";
 
 import { logger } from "./util/logger.js";
+import { getProxyForUrl } from "./util/proxy.js";
 import { WARCWriter } from "./util/warcwriter.js";
 
 import { WARCRecord } from "warcio";
@@ -36,6 +37,16 @@ export type YtdlpResponse = {
   formats: YtdlpFormat[];
 };
 
+function proxyUrl(url: string): string {
+  const proxyConfig = getProxyForUrl(url);
+  if (proxyConfig) {
+    return proxyConfig.proxyUrl;
+  } else {
+    // yt-dlp accepts an empty string to mean no proxy
+    return "";
+  }
+}
+
 export async function ytdlpInfo(
   url: string,
 ): Promise<YtdlpResponse | undefined> {
@@ -52,6 +63,9 @@ export async function ytdlpInfo(
       "--dump-json",
       // --skip-download ensures we only fetch metadata.
       "--skip-download",
+      // Make sure to use the configured proxy
+      "--proxy",
+      proxyUrl(url),
       url,
     ]);
   } catch (e) {
@@ -171,6 +185,9 @@ export async function ytdlpDownload(
   }
 
   args.push(
+    // Make sure to use the configured proxy
+    "--proxy",
+    proxyUrl(url),
     url,
     // Output to a known path
     "--output",
