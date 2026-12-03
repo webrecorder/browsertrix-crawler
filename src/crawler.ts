@@ -719,6 +719,13 @@ export class Crawler {
       logger.error("Crawl failed, no pages crawled successfully");
       return [ExitCodes.Failed, "failed"];
     } else {
+      if (
+        (await this.crawlState.numDone()) === 0 &&
+        (await this.crawlState.queueSize()) === 0 &&
+        (await this.crawlState.numPending()) === 0
+      ) {
+        logger.error("Crawl finished with no pages crawled", {}, "general");
+      }
       // unknown error / interrupt
       return [ExitCodes.GenericError, "interrupted"];
     }
@@ -2206,6 +2213,7 @@ self.__bx_behaviors.selectMainBehavior();
           url,
           depth: 0,
           extraHops: 0,
+          isSeed: true,
         }))
       ) {
         if (this.limitHit) {
@@ -2998,6 +3006,7 @@ self.__bx_behaviors.extractLinks(${JSON.stringify(selector)}, ${JSON.stringify(
     ts = 0,
     pageid = undefined,
     ignoreScope = false,
+    isSeed = false,
   }: {
     seedId: number;
     url: string;
@@ -3007,6 +3016,7 @@ self.__bx_behaviors.extractLinks(${JSON.stringify(selector)}, ${JSON.stringify(
     ts?: number;
     pageid?: string;
     ignoreScope?: boolean;
+    isSeed?: boolean;
   }) {
     if (this.limitHit) {
       logger.debug(
@@ -3022,11 +3032,19 @@ self.__bx_behaviors.extractLinks(${JSON.stringify(selector)}, ${JSON.stringify(
       this.params.robots &&
       (await isDisallowedByRobots(url, logDetails, this.params.robotsAgent))
     ) {
-      logger.debug(
-        "Page URL not queued, disallowed by robots.txt",
-        { url, ...logDetails },
-        "links",
-      );
+      if (isSeed) {
+        logger.error(
+          "Seed URL not queued, disallowed by robots.txt",
+          { url, ...logDetails },
+          "robots",
+        );
+      } else {
+        logger.debug(
+          "Page URL not queued, disallowed by robots.txt",
+          { url, ...logDetails },
+          "links",
+        );
+      }
       this.writeSkippedPage(url, seedId, depth, SkippedReason.RobotsTxt);
       return false;
     }
