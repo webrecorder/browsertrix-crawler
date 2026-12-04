@@ -173,7 +173,7 @@ export class Crawler {
   screenshotWriter: WARCWriter | null;
   textWriter: WARCWriter | null;
   domSnapshotWriter: WARCWriter | null;
-  videoInfoWriter: WARCWriter | null;
+  mediaInfoWriter: WARCWriter | null;
 
   blockRules: BlockRules | null;
   adBlockRules: AdBlockRules | null;
@@ -329,7 +329,7 @@ export class Crawler {
     this.screenshotWriter = null;
     this.textWriter = null;
     this.domSnapshotWriter = null;
-    this.videoInfoWriter = null;
+    this.mediaInfoWriter = null;
 
     this.blockRules = null;
     this.adBlockRules = null;
@@ -648,7 +648,7 @@ export class Crawler {
         this.createExtraResourceWarcWriter("domsnapshot");
     }
     if (this.params.ytdlpCapture && !this.params.dryRun) {
-      this.videoInfoWriter = this.createExtraResourceWarcWriter("videoinfo");
+      this.mediaInfoWriter = this.createExtraResourceWarcWriter("mediainfo");
     }
 
     await this.loadCrawlState();
@@ -906,23 +906,23 @@ export class Crawler {
         cookies,
       );
 
-      const videoInfo = {
+      const mediaInfo = {
         infoJson,
         videos,
       };
 
-      if (this.videoInfoWriter) {
-        const videoJson = JSON.stringify(videoInfo);
-        this.videoInfoWriter.writeNewResourceRecord(
+      if (this.mediaInfoWriter) {
+        const mediaJson = JSON.stringify(mediaInfo);
+        this.mediaInfoWriter.writeNewResourceRecord(
           {
-            buffer: new TextEncoder().encode(videoJson),
-            resourceType: "videoinfo",
+            buffer: new TextEncoder().encode(mediaJson),
+            resourceType: "mediainfo",
             contentType: "application/json",
             url: url,
           },
           {
-            resource: "videoinfo",
-            type: "videoinfo",
+            resource: "mediainfo",
+            type: "mediainfo",
             url: url,
           },
           "recorder",
@@ -2266,8 +2266,8 @@ self.__bx_behaviors.selectMainBehavior();
     if (this.domSnapshotWriter) {
       await this.domSnapshotWriter.flush();
     }
-    if (this.videoInfoWriter) {
-      await this.videoInfoWriter.flush();
+    if (this.mediaInfoWriter) {
+      await this.mediaInfoWriter.flush();
     }
   }
 
