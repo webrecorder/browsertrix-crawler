@@ -77,6 +77,8 @@ import { initFlow, nextFlowStep } from "./util/flowbehavior.js";
 import { isDisallowedByRobots, setRobotsConfig } from "./util/robots.js";
 import { request } from "undici";
 
+import { MediaMetadata, YtdlpRequest, runYtdlp, ytdlpInfo } from "./ytdlp.js";
+
 const btrixBehaviors = fs.readFileSync(
   new URL(
     "../node_modules/browsertrix-behaviors/dist/behaviors.js",
@@ -169,6 +171,7 @@ export class Crawler {
 
   screenshotWriter: WARCWriter | null;
   textWriter: WARCWriter | null;
+  mediaInfoWriter: WARCWriter | null;
 
   blockRules: BlockRules | null;
   adBlockRules: AdBlockRules | null;
@@ -323,6 +326,7 @@ export class Crawler {
 
     this.screenshotWriter = null;
     this.textWriter = null;
+    this.mediaInfoWriter = null;
 
     this.blockRules = null;
     this.adBlockRules = null;
@@ -636,6 +640,9 @@ export class Crawler {
     if (this.params.text && !this.params.dryRun) {
       this.textWriter = this.createExtraResourceWarcWriter("text");
     }
+    if (this.params.ytdlpCapture && !this.params.dryRun) {
+      this.mediaInfoWriter = this.createExtraResourceWarcWriter("mediainfo");
+    }
 
     await this.loadCrawlState();
 
@@ -865,6 +872,55 @@ export class Crawler {
         logDetails,
         ignoreScope,
       });
+    };
+
+    const requestYtdlp = async (
+      url: string,
+      requestsString: string,
+      metadataString: string,
+    ) => {
+      const requests: YtdlpRequest[] = JSON.parse(requestsString);
+      const metadata: MediaMetadata[] = JSON.parse(metadataString);
+
+      logger.info("Behavior requested yt-dlp", {
+        url,
+        requests,
+      });
+
+      const infoJson = await ytdlpInfo(url);
+
+      const cookies = await this.browser.cookiesAsNetscapeText();
+
+      await runYtdlp(
+        url,
+        requests,
+        this.browser.recorders[0].writer,
+        this.downloadsDir,
+        cookies,
+      );
+
+      const mediaInfo = {
+        infoJson,
+        media: metadata,
+      };
+
+      if (this.mediaInfoWriter) {
+        const mediaJson = JSON.stringify(mediaInfo);
+        this.mediaInfoWriter.writeNewResourceRecord(
+          {
+            buffer: new TextEncoder().encode(mediaJson),
+            resourceType: "mediainfo",
+            contentType: "application/json",
+            url: url,
+          },
+          {
+            resource: "mediainfo",
+            type: "mediainfo",
+            url: url,
+          },
+          "recorder",
+        );
+      }
     };
 
     await this.browser.setupPage({ page, cdp });
@@ -1114,6 +1170,8 @@ self.__bx_behaviors.selectMainBehavior();
         return this.crawlState.addToUserSet(data);
       },
     );
+
+    await page.exposeFunction(BxFunctionBindings.RequestYtdlp, requestYtdlp);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await page.exposeFunction(BxFunctionBindings.InitFlow, (params: any) => {
@@ -2193,6 +2251,9 @@ self.__bx_behaviors.selectMainBehavior();
     }
     if (this.screenshotWriter) {
       await this.screenshotWriter.flush();
+    }
+    if (this.mediaInfoWriter) {
+      await this.mediaInfoWriter.flush();
     }
   }
 
