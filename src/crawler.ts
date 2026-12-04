@@ -77,7 +77,7 @@ import { initFlow, nextFlowStep } from "./util/flowbehavior.js";
 import { isDisallowedByRobots, setRobotsConfig } from "./util/robots.js";
 import { request } from "undici";
 
-import { YtdlpRequest, runYtdlp, ytdlpInfo } from "./ytdlp.js";
+import { MediaMetadata, YtdlpRequest, runYtdlp, ytdlpInfo } from "./ytdlp.js";
 
 const btrixBehaviors = fs.readFileSync(
   new URL(
@@ -874,8 +874,13 @@ export class Crawler {
       });
     };
 
-    const requestYtdlp = async (url: string, requestsString: string) => {
+    const requestYtdlp = async (
+      url: string,
+      requestsString: string,
+      metadataString: string,
+    ) => {
       const requests: YtdlpRequest[] = JSON.parse(requestsString);
+      const metadata: MediaMetadata[] = JSON.parse(metadataString);
 
       logger.info("Behavior requested yt-dlp", {
         url,
@@ -886,7 +891,7 @@ export class Crawler {
 
       const cookies = await this.browser.cookiesAsNetscapeText();
 
-      const videos = await runYtdlp(
+      await runYtdlp(
         url,
         requests,
         this.browser.recorders[0].writer,
@@ -896,7 +901,7 @@ export class Crawler {
 
       const mediaInfo = {
         infoJson,
-        videos,
+        media: metadata,
       };
 
       if (this.mediaInfoWriter) {

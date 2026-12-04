@@ -18,8 +18,14 @@ type YtdlpFormat = {
   url: string;
 };
 
-export type VideoMetadata = {
-  format: string;
+export type MediaMetadata = {
+  mediaType: string;
+  url: string;
+  videoId?: string;
+};
+
+type MediaRequest = {
+  mediaType: string;
   url: string;
   videoId?: string;
 };
@@ -29,7 +35,7 @@ export type YtdlpOptions = {
 };
 
 export type YtdlpRequest = {
-  metadata: VideoMetadata;
+  request: MediaRequest;
   options: YtdlpOptions;
 };
 
@@ -87,9 +93,7 @@ export async function runYtdlp(
   writer: WARCWriter,
   downloadsDir: string,
   cookies: string | undefined,
-): Promise<VideoMetadata[]> {
-  const metadata = [];
-
+): Promise<void> {
   let cookiedir;
   let cookiefile;
   if (cookies) {
@@ -97,23 +101,22 @@ export async function runYtdlp(
     cookiefile = join(cookiedir, "cookies.txt");
   }
 
-  for (const request of requests) {
-    switch (request.metadata.format) {
+  for (const config of requests) {
+    switch (config.request.mediaType) {
       case "youtube":
         await ytdlpYoutube(
           url,
-          request.metadata.url,
-          request.metadata.videoId!,
+          config.request.url,
+          config.request.videoId!,
           writer,
           downloadsDir,
           cookiefile,
-          request.options,
+          config.options,
         );
-        metadata.push(request.metadata);
         break;
       default:
         logger.warn("Unrecognized video format passed", {
-          format: request.metadata.format,
+          format: config.request.mediaType,
           url,
         });
     }
@@ -122,8 +125,6 @@ export async function runYtdlp(
   if (cookiedir) {
     await rm(cookiedir, { recursive: true });
   }
-
-  return metadata;
 }
 
 async function ytdlpYoutube(
