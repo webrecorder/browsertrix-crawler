@@ -1,0 +1,28 @@
+name: Update yt-dlp-version.txt
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # only run manually or on schedule, but only for the main repo
+    if: github.event_name != 'schedule' || (github.event_name == 'schedule' && github.repository == 'webrecorder/browsertrix-crawler')
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+            token: ${{ secrets.GHPROJECT_TOKEN }}
+
+      - name: Set up Git
+        run: |
+          git config user.email "dev@webrecorder.net"
+          git config user.name "Webrecorder Dev Automation"
+
+      - name: Run update script
+        run: ./scripts/update-yt-dlp.sh
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
