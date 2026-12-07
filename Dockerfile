@@ -4,7 +4,6 @@ ARG BROWSER_IMAGE_BASE=webrecorder/browsertrix-browser-base:brave-${BROWSER_VERS
 FROM ${BROWSER_IMAGE_BASE}
 
 ARG TARGETARCH
-ENV YTDLP_VERSION=2026.11.23
 
 LABEL org.opencontainers.image.vendor="Webrecorder <https://webrecorder.net/>"
 LABEL org.opencontainers.image.documentation="https://crawler.docs.browsertrix.com/"
@@ -83,8 +82,9 @@ WORKDIR /crawls
 RUN mkdir -p /etc/brave/policies/managed/
 ADD config/policies /etc/brave/policies/managed/
 
+ADD ./ytdlp-version.txt /tmp/ytdlp-version.txt
 ADD ./scripts/install-ytdlp.sh /tmp/install-ytdlp.sh
-RUN /tmp/install-ytdlp.sh "$TARGETARCH" "$YTDLP_VERSION"
+RUN /tmp/install-ytdlp.sh "$TARGETARCH" "$(cat /tmp/ytdlp-version.txt)"
 
 # Needed for yt-dlp to get the best media
 RUN apt-get update \
