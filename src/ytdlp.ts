@@ -41,8 +41,25 @@ export type YtdlpRequest = {
   options: YtdlpOptions;
 };
 
+type YtdlpVersion = {
+  version: string;
+};
+
 export type YtdlpResponse = {
   formats: YtdlpFormat[];
+  _version: YtdlpVersion;
+};
+
+type ToolMetadata = {
+  name: string;
+  rawToolOutput: object;
+  version: string;
+};
+
+// The type written into urn:mediainfo
+export type MediaInfo = {
+  media: MediaMetadata[];
+  toolMetadata?: ToolMetadata[];
 };
 
 function proxyUrl(url: string): string {
