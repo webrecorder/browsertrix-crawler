@@ -22,6 +22,8 @@ export type MediaMetadata = {
   mediaType: string;
   url: string;
   videoId?: string;
+  selector?: string;
+  replaceWith?: string;
 };
 
 type MediaRequest = {
@@ -102,12 +104,26 @@ export async function runYtdlp(
   }
 
   for (const config of requests) {
+    let filename;
     switch (config.request.mediaType) {
       case "youtube":
-        await ytdlpYoutube(
+        filename = `${config.request.videoId!}.mp4`;
+        await ytdlpSingle(
           url,
           config.request.url,
-          config.request.videoId!,
+          filename,
+          writer,
+          downloadsDir,
+          cookiefile,
+          config.options,
+        );
+        break;
+      case "genericSingle":
+        filename = `video.mp4`;
+        await ytdlpSingle(
+          url,
+          config.request.url,
+          filename,
           writer,
           downloadsDir,
           cookiefile,
@@ -127,17 +143,18 @@ export async function runYtdlp(
   }
 }
 
-async function ytdlpYoutube(
+async function ytdlpSingle(
   url: string,
   targetUrl: string,
-  videoId: string,
+  filename: string,
   writer: WARCWriter,
   downloadsDir: string,
   cookies: string | undefined,
   options: YtdlpOptions = {},
 ): Promise<void> {
-  const videoPath = `${downloadsDir}/${videoId}.mp4`;
-  logger.info("Downloading YouTube video", { videoId });
+  const videoDir = await mkdtemp(join(downloadsDir, "media-"));
+  const videoPath = `${videoDir}/${filename}`;
+  logger.info("Downloading single video");
 
   try {
     await ytdlpDownload(url, videoPath, cookies, options);
@@ -156,9 +173,11 @@ async function ytdlpYoutube(
     },
     reader,
   );
-  writer.writeSingleRecord(record, () => fs.rmSync(videoPath));
+  writer.writeSingleRecord(record, () =>
+    fs.rmSync(videoDir, { recursive: true }),
+  );
 
-  logger.info("YouTube video written", { videoId });
+  logger.info("Single video written");
 }
 
 export async function ytdlpDownload(
