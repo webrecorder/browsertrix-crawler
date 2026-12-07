@@ -82,7 +82,13 @@ import { isDisallowedByRobots, setRobotsConfig } from "./util/robots.js";
 import { request } from "undici";
 import { saveSnapshot } from "./util/domsnapshot.js";
 
-import { MediaMetadata, YtdlpRequest, runYtdlp, ytdlpInfo } from "./ytdlp.js";
+import {
+  MediaInfo,
+  MediaMetadata,
+  YtdlpRequest,
+  runYtdlp,
+  ytdlpInfo,
+} from "./ytdlp.js";
 
 const btrixBehaviors = fs.readFileSync(
   new URL(
@@ -917,11 +923,18 @@ export class Crawler {
         this.downloadsDir,
         cookies,
       );
-
-      const mediaInfo = {
-        infoJson,
+      const mediaInfo: MediaInfo = {
         media: metadata,
       };
+      if (infoJson) {
+        mediaInfo.toolMetadata = [
+          {
+            name: "yt-dlp",
+            version: infoJson._version.version,
+            rawToolOutput: infoJson,
+          },
+        ];
+      }
 
       if (this.mediaInfoWriter) {
         const mediaJson = JSON.stringify(mediaInfo);
