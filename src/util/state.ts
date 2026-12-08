@@ -1266,7 +1266,6 @@ return inx;
       (await this.numDone()) === 0 &&
       (await this.queueSize()) === 0 &&
       (await this.numPending()) === 0 &&
-      (await this.numExcluded()) === 0 &&
       (await this.numFailed()) === 0
     );
   }
