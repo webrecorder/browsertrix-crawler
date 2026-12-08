@@ -90,6 +90,7 @@ export const DISPLAY = ":99";
 export enum ExitCodes {
   Success = 0,
   GenericError = 1,
+  AllPagesSkipped = 2,
   OutOfSpace = 3,
   InvalidConfig = 4,
   RedisUnavailable = 8,
