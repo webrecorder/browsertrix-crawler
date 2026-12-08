@@ -720,7 +720,7 @@ export class Crawler {
       return [ExitCodes.Failed, "failed"];
     } else if (await this.crawlState.isAllPagesSkipped()) {
       logger.error(
-        "Crawl failed, all pages skipped (no seeds or due to exclusions or robots)",
+        "Crawl failed, all pages skipped (likely due to exclusions or robots.txt policies)",
       );
       return [ExitCodes.AllPagesSkipped, "failed"];
     } else {
