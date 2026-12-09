@@ -82,6 +82,9 @@ Options:
                                              into[string] [default: "crawl-@ts"]
       --headless                            Run in headless mode, otherwise star
                                             t xvfb    [boolean] [default: false]
+      --domSnapshot                         If set, will generate DOM snapshots
+                                            of HTML after page load
+                                                      [boolean] [default: false]
       --driver                              Custom driver for the crawler, if an
                                             y                           [string]
       --generateCDX, --generatecdx, --gene  If set, generate merged index in CDX
