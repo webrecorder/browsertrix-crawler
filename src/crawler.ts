@@ -718,6 +718,11 @@ export class Crawler {
     } else if (await this.crawlState.isFailed()) {
       logger.error("Crawl failed, no pages crawled successfully");
       return [ExitCodes.Failed, "failed"];
+    } else if (await this.crawlState.isAllPagesSkipped()) {
+      logger.error(
+        "Crawl failed, all pages skipped (likely due to exclusions or robots.txt policies)",
+      );
+      return [ExitCodes.AllPagesSkipped, "failed"];
     } else {
       // unknown error / interrupt
       return [ExitCodes.GenericError, "interrupted"];
@@ -3022,11 +3027,19 @@ self.__bx_behaviors.extractLinks(${JSON.stringify(selector)}, ${JSON.stringify(
       this.params.robots &&
       (await isDisallowedByRobots(url, logDetails, this.params.robotsAgent))
     ) {
-      logger.debug(
-        "Page URL not queued, disallowed by robots.txt",
-        { url, ...logDetails },
-        "links",
-      );
+      if (depth > 0) {
+        logger.debug(
+          "Page URL not queued, disallowed by robots.txt",
+          { url, ...logDetails },
+          "links",
+        );
+      } else {
+        logger.error(
+          "Seed Page URL not queued, disallowed by robots.txt, may result in empty crawl",
+          { url, ...logDetails },
+          "links",
+        );
+      }
       this.writeSkippedPage(url, seedId, depth, SkippedReason.RobotsTxt);
       return false;
     }
