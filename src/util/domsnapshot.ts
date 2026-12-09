@@ -108,11 +108,12 @@ function createNode(
           break;
         }
 
+        // this is temporary to avoid parsing, will be renamed back to 'style'
         if (nodeName === "STYLE") {
           nodeName = "STYLEX";
-        } else if (nodeName === "SCRIPT") {
-          nodeName = "SCRIPT-DISABLED";
         }
+        // note: not filtering SCRIPT tags,
+        // as they can be rewritten/removed at replay time
 
         const elem = doc.createElement(nodeName);
         for (let i = 0; i < attrs.length; i += 2) {

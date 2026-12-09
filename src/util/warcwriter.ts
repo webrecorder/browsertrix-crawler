@@ -284,6 +284,8 @@ export class WARCWriter implements IndexerOffsetLength {
     async function* content() {
       yield buffer;
     }
+    // resourceType provided, convert to urn:<resourceType>:url form
+    // otherwise, use 'url' as is
     const resourceUrl = resourceType ? `urn:${resourceType}:${url}` : url;
 
     if (!date) {
