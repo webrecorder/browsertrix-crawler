@@ -734,9 +734,9 @@ export class Browser {
         // host, subdomains, path, isSecure, expiry, name, value
         return [
           cookie.domain,
-          cookie.secure ? "FALSE" : "TRUE",
+          cookie.domain.startsWith(".") ? "TRUE" : "FALSE",
           cookie.path,
-          cookie.secure,
+          cookie.secure ? "TRUE" : "FALSE",
           cookie.expires,
           cookie.name,
           cookie.value,
