@@ -1,5 +1,6 @@
 import { CDPSession, Protocol } from "puppeteer-core";
 import { JSDOM } from "jsdom";
+import { getColorSchemeIsDark, getStorage } from "./cdpUtils.js";
 import { WARCWriter } from "./warcwriter";
 
 type Snapshot = {
@@ -13,6 +14,14 @@ export async function saveSnapshot(
   url: string,
   writer: WARCWriter,
 ) {
+  const extraOpts = {
+    darkColorScheme: await getColorSchemeIsDark(cdp),
+    storage: await getStorage(url, cdp),
+  };
+  const warcHeaders = {
+    "WARC-JSON-Metadata": JSON.stringify(extraOpts),
+  };
+
   const snapshot = await getDOMSnapshot(cdp);
 
   const dom = snapshotToDom(snapshot);
@@ -24,6 +33,7 @@ export async function saveSnapshot(
       contentType: "text/html",
       url,
       date: new Date(),
+      warcHeaders,
     },
     { url, resourceType: "domsnapshot" },
     "recorder",
