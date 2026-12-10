@@ -19,6 +19,7 @@ export type ResourceRecordData = {
   contentType: string;
   url: string;
   date?: Date;
+  warcHeaders?: Record<string, string>;
 };
 
 // =================================================================
@@ -275,12 +276,22 @@ export class WARCWriter implements IndexerOffsetLength {
   }
 
   private async _writeNewResourceRecord(
-    { buffer, resourceType, contentType, url, date }: ResourceRecordData,
+    {
+      buffer,
+      resourceType,
+      contentType,
+      url,
+      date,
+      warcHeaders,
+    }: ResourceRecordData,
     callback: ((length: number, offset: number) => void) | undefined,
   ) {
     const warcVersion = "WARC/1.1";
     const warcRecordType = "resource";
-    const warcHeaders = { "Content-Type": contentType };
+    if (!warcHeaders) {
+      warcHeaders = {};
+    }
+    warcHeaders = { "Content-Type": contentType, ...warcHeaders };
     async function* content() {
       yield buffer;
     }
