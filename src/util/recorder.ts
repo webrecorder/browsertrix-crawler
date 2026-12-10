@@ -37,6 +37,7 @@ import {
   STATUS_DNS_ERROR,
   PAGE_OP_TIMEOUT_SECS,
 } from "./constants.js";
+import { getColorSchemeIsDark, getStorage } from "./cdpUtils.js";
 import { Readable } from "stream";
 import { createHash } from "crypto";
 import { snapshotToDom } from "./domsnapshot.js";
@@ -591,10 +592,10 @@ export class Recorder extends EventEmitter {
 
     if (url === this.finalPageUrl) {
       if (this.shouldSaveStorage) {
-        await this.saveStorage(reqresp, cdp);
+        reqresp.extraOpts.storage = await getStorage(reqresp.url, cdp);
       }
       await this.saveDetectedContentType(reqresp, cdp);
-      await this.saveColorSchemeIsDark(reqresp, cdp);
+      reqresp.extraOpts.darkColorScheme = await getColorSchemeIsDark(cdp);
     }
 
     try {
@@ -624,42 +625,6 @@ export class Recorder extends EventEmitter {
       }
     } catch (e) {
       logger.warn("Error getting detected content-type", e, "recorder");
-    }
-  }
-
-  async saveColorSchemeIsDark(reqresp: RequestResponseInfo, cdp: CDPSession) {
-    try {
-      const { result } = await cdp.send("Runtime.evaluate", {
-        expression:
-          "window.matchMedia('(prefers-color-scheme: dark)').matches;",
-        returnByValue: true,
-      });
-      reqresp.extraOpts.darkColorScheme = result.value;
-    } catch (e) {
-      logger.warn("Error getting preferred color scheme", e, "recorder");
-    }
-  }
-
-  async saveStorage(reqresp: RequestResponseInfo, cdp: CDPSession) {
-    try {
-      const { url, extraOpts } = reqresp;
-      const securityOrigin = new URL(url).origin;
-
-      const local = await cdp.send("DOMStorage.getDOMStorageItems", {
-        storageId: { securityOrigin, isLocalStorage: true },
-      });
-      const session = await cdp.send("DOMStorage.getDOMStorageItems", {
-        storageId: { securityOrigin, isLocalStorage: false },
-      });
-
-      if (local.entries.length || session.entries.length) {
-        extraOpts.storage = JSON.stringify({
-          local: local.entries,
-          session: session.entries,
-        });
-      }
-    } catch (e) {
-      logger.warn("Error getting local/session storage", e, "recorder");
     }
   }
 
