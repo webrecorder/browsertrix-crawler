@@ -215,6 +215,16 @@ async function main() {
 
   const browser = new Browser(os.tmpdir());
 
+  const extraArgs = [
+    "--window-position=0,0",
+    `--window-size=${params.windowSize}`,
+    // to disable the 'stability will suffer' infobar
+    "--test-type",
+  ];
+  if (params.headless) {
+    extraArgs.push("--remote-allow-origins=http://localhost:9222");
+  }
+
   await browser.launch({
     profileUrl: params.profile,
     headless: params.headless,
@@ -223,12 +233,7 @@ async function main() {
     chromeOptions: {
       proxyServer,
       proxyPacUrl,
-      extraArgs: [
-        "--window-position=0,0",
-        `--window-size=${params.windowSize}`,
-        // to disable the 'stability will suffer' infobar
-        "--test-type",
-      ],
+      extraArgs,
     },
     recording: false,
   });

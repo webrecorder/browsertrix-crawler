@@ -414,7 +414,6 @@ export class Browser {
       "--no-sandbox",
       "--disable-background-media-suspend",
       "--remote-debugging-port=9221",
-      "--remote-allow-origins=*",
       "--autoplay-policy=no-user-gesture-required",
       `--user-agent=${userAgent || this.getDefaultUA()}`,
       ...extraArgs,
