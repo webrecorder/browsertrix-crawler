@@ -1,7 +1,7 @@
 import child_process from "child_process";
 import fs from "fs";
 import { join } from "node:path";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import util from "util";
 
 import { logger } from "./util/logger.js";
@@ -112,7 +112,7 @@ export async function runYtdlp(
   writer: WARCWriter,
   downloadsDir: string,
   cookies: string | undefined,
-): Promise<void> {
+): Promise<ToolMetadata[]> {
   let cookiedir;
   let cookiefile;
   if (cookies) {
@@ -120,12 +120,15 @@ export async function runYtdlp(
     cookiefile = join(cookiedir, "cookies.txt");
   }
 
+  const metadata = [];
+
   for (const config of requests) {
     let filename;
+    let infojson;
     switch (config.request.mediaType) {
       case "youtube":
         filename = `${config.request.videoId!}.mp4`;
-        await ytdlpSingle(
+        infojson = await ytdlpSingle(
           url,
           config.request.url,
           filename,
@@ -134,10 +137,13 @@ export async function runYtdlp(
           cookiefile,
           config.options,
         );
+        if (infojson) {
+          metadata.push(infojson);
+        }
         break;
       case "genericSingle":
         filename = `video.mp4`;
-        await ytdlpSingle(
+        infojson = await ytdlpSingle(
           url,
           config.request.url,
           filename,
@@ -146,6 +152,9 @@ export async function runYtdlp(
           cookiefile,
           config.options,
         );
+        if (infojson) {
+          metadata.push(infojson);
+        }
         break;
       default:
         logger.warn("Unrecognized video format passed", {
@@ -158,6 +167,8 @@ export async function runYtdlp(
   if (cookiedir) {
     await rm(cookiedir, { recursive: true });
   }
+
+  return metadata;
 }
 
 async function ytdlpSingle(
@@ -168,7 +179,7 @@ async function ytdlpSingle(
   downloadsDir: string,
   cookies: string | undefined,
   options: YtdlpOptions = {},
-): Promise<void> {
+): Promise<ToolMetadata | undefined> {
   const videoDir = await mkdtemp(join(downloadsDir, "media-"));
   const videoPath = `${videoDir}/${filename}`;
   logger.info("Downloading single video");
@@ -178,6 +189,23 @@ async function ytdlpSingle(
   } catch (e) {
     logger.error(`Failed to download video at URL ${url}`, e);
     return;
+  }
+
+  // yt-dlp doesn't let the filename for the infojson be specified;
+  // it just uses the output filename with the extension replaced by
+  // .info.json.
+  const infojsonPath = videoPath.replace(/\.mp4$/, ".info.json");
+  let metadata = undefined;
+  if (fs.existsSync(infojsonPath)) {
+    const infoJsonRaw = await readFile(infojsonPath, "utf8");
+    const infoJson = JSON.parse(infoJsonRaw);
+    metadata = {
+      name: "yt-dlp",
+      version: infoJson._version.version,
+      rawToolOutput: infoJson,
+    };
+  } else {
+    logger.warn("infojson not found at expected path", { path: infojsonPath });
   }
 
   const reader = fs.createReadStream(videoPath);
@@ -195,6 +223,7 @@ async function ytdlpSingle(
   );
 
   logger.info("Single video written");
+  return metadata;
 }
 
 export async function ytdlpDownload(
@@ -229,6 +258,7 @@ export async function ytdlpDownload(
     // Output to a known path
     "--output",
     path,
+    "--write-info-json",
   );
 
   logger.info("yt-dlp running with args", { args });
