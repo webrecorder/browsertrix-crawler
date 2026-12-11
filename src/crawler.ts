@@ -78,13 +78,7 @@ import { isDisallowedByRobots, setRobotsConfig } from "./util/robots.js";
 import { request } from "undici";
 import { saveSnapshot } from "./util/domsnapshot.js";
 
-import {
-  MediaInfo,
-  MediaMetadata,
-  YtdlpRequest,
-  runYtdlp,
-  ytdlpInfo,
-} from "./ytdlp.js";
+import { MediaInfo, MediaMetadata, YtdlpRequest, runYtdlp } from "./ytdlp.js";
 
 const btrixBehaviors = fs.readFileSync(
   new URL(
@@ -905,11 +899,9 @@ export class Crawler {
         requests,
       });
 
-      const infoJson = await ytdlpInfo(url);
-
       const cookies = await this.browser.cookiesAsNetscapeText();
 
-      await runYtdlp(
+      const toolMetadata = await runYtdlp(
         url,
         requests,
         this.browser.recorders[0].writer,
@@ -918,16 +910,8 @@ export class Crawler {
       );
       const mediaInfo: MediaInfo = {
         media: metadata,
+        toolMetadata,
       };
-      if (infoJson) {
-        mediaInfo.toolMetadata = [
-          {
-            name: "yt-dlp",
-            version: infoJson._version.version,
-            rawToolOutput: infoJson,
-          },
-        ];
-      }
 
       if (this.mediaInfoWriter) {
         const mediaJson = JSON.stringify(mediaInfo);
