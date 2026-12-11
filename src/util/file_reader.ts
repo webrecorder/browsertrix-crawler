@@ -19,6 +19,7 @@ const ALLOWED_EXTS = [".js", ".json"];
 export type FileSource = {
   path: string;
   contents: string;
+  type: string;
 };
 
 export type FileSources = FileSource[];
@@ -285,6 +286,7 @@ async function collectLocalPathBehaviors(
       source = source ?? filename;
       logger.info("Custom behavior script added", { source }, "behavior");
       let contents = await fsp.readFile(resolvedPath, { encoding: "utf-8" });
+      let type;
       if (path.extname(resolvedPath) === ".json") {
         try {
           contents = parseRecorderFlowJson(contents, source);
@@ -295,12 +297,16 @@ async function collectLocalPathBehaviors(
             "behavior",
           );
         }
+        type = "flow";
+      } else {
+        type = "javascript";
       }
 
       return [
         {
           path: resolvedPath,
           contents: `/* src: ${resolvedPath} */\n\n${contents}`,
+          type,
         },
       ];
     }
