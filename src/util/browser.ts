@@ -726,6 +726,26 @@ export class Browser {
   async setCookies(cookies: CookieData[]) {
     return await this.browser?.setCookie(...cookies);
   }
+
+  async cookiesAsNetscapeText(): Promise<string> {
+    const cookies = await this.getCookies();
+    const lines = cookies
+      .map((cookie: CookieData) => {
+        // host, subdomains, path, isSecure, expiry, name, value
+        return [
+          cookie.domain,
+          cookie.secure ? "FALSE" : "TRUE",
+          cookie.path,
+          cookie.secure,
+          cookie.expires,
+          cookie.name,
+          cookie.value,
+        ].join("\t");
+      })
+      .join("\n");
+
+    return "# Netscape HTTP Cookie File\n" + lines;
+  }
 }
 
 // ==================================================================
