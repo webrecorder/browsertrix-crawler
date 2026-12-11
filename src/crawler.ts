@@ -1281,7 +1281,7 @@ self.__bx_behaviors.selectMainBehavior();
       try {
         const headers = auth
           ? { Authorization: auth, ...this.headers }
-          : this.headers;
+          : { ...this.headers };
 
         status = await timedRun(
           recorder.directFetchCapture({
