@@ -36,7 +36,11 @@ import { initRedisWaitForSuccess } from "./util/redis.js";
 import { logger, formatErr, LogDetails, LogContext } from "./util/logger.js";
 import { WorkerState, closeWorkers, runWorkers } from "./util/worker.js";
 import { sleep, timedRun, secondsElapsed } from "./util/timing.js";
-import { collectCustomBehaviors, getInfoString } from "./util/file_reader.js";
+import {
+  FileSources,
+  collectCustomBehaviors,
+  getInfoString,
+} from "./util/file_reader.js";
 
 import { Browser } from "./util/browser.js";
 
@@ -192,6 +196,7 @@ export class Crawler {
 
   customBehaviors = "";
   behaviorsChecked = false;
+  hasFlowBehaviors = false;
 
   browser: Browser;
   storage: S3StorageSync | null = null;
@@ -590,9 +595,11 @@ export class Crawler {
     }
 
     if (this.params.customBehaviors) {
-      this.customBehaviors = await this.loadCustomBehaviors(
+      let sources;
+      [this.customBehaviors, sources] = await this.loadCustomBehaviors(
         this.params.customBehaviors,
       );
+      this.hasFlowBehaviors = sources.some((source) => source.type === "flow");
     }
 
     this.headers = { "User-Agent": this.configureUA() };
@@ -1127,14 +1134,19 @@ self.__bx_behaviors.selectMainBehavior();
       },
     );
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await page.exposeFunction(BxFunctionBindings.InitFlow, (params: any) => {
-      return initFlow(params, recorder, cdp, this.crawlState, workerid);
-    });
+    if (this.hasFlowBehaviors) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await page.exposeFunction(BxFunctionBindings.InitFlow, (params: any) => {
+        return initFlow(params, recorder, cdp, this.crawlState, workerid);
+      });
 
-    await page.exposeFunction(BxFunctionBindings.NextFlowStep, (id: string) => {
-      return nextFlowStep(id, page, workerid);
-    });
+      await page.exposeFunction(
+        BxFunctionBindings.NextFlowStep,
+        (id: string) => {
+          return nextFlowStep(id, page, workerid);
+        },
+      );
+    }
 
     if (this.params.failOnContentCheck) {
       await page.exposeFunction(
@@ -1192,17 +1204,18 @@ self.__bx_behaviors.selectMainBehavior();
     });
   }
 
-  async loadCustomBehaviors(sources: string[]) {
+  async loadCustomBehaviors(sources: string[]): Promise<[string, FileSources]> {
     let str = "";
 
-    for (const { contents } of await collectCustomBehaviors(
+    const fileSources = await collectCustomBehaviors(
       this.downloadsDir,
       sources,
-    )) {
+    );
+    for (const { contents } of fileSources) {
       str += `self.__bx_behaviors.load(${contents});\n`;
     }
 
-    return str;
+    return [str, fileSources];
   }
 
   async checkBehaviorScripts(cdp: CDPSession) {
