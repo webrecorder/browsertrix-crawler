@@ -21,7 +21,6 @@ export type WorkerState = {
   workerid: WorkerId;
   recorder: Recorder | null;
   markPageUsed: () => void;
-  frameIdToExecId: Map<string, number>;
   isAuthSet?: boolean;
   pageBlockUnload?: boolean;
   data: PageState;
@@ -172,7 +171,6 @@ export class PageWorker {
           cdp,
           workerid,
           recorder: this.recorder,
-          frameIdToExecId: new Map<string, number>(),
           markPageUsed: () => {
             if (!this.alwaysReuse) {
               this.reuseCount++;

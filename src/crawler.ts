@@ -69,7 +69,6 @@ import {
   HTTPRequest,
   HTTPResponse,
   Page,
-  Protocol,
 } from "puppeteer-core";
 import { Recorder } from "./util/recorder.js";
 import { SitemapReader } from "./util/sitemapper.js";
@@ -843,7 +842,7 @@ export class Crawler {
   }
 
   async setupPage(opts: WorkerState) {
-    const { page, cdp, workerid, frameIdToExecId, recorder } = opts;
+    const { page, cdp, workerid, recorder } = opts;
 
     const addLink = async (url: string, alwaysObeyScope: boolean = false) => {
       const { seedId, depth, extraHops = 0, logDetails } = opts.data;
@@ -938,8 +937,6 @@ export class Crawler {
         await processNewIframe();
       }
     });
-
-    await this.setupExecContextEvents(cdp, frameIdToExecId, opts);
 
     if (
       (this.adBlockRules && this.params.blockAds) ||
@@ -1075,11 +1072,7 @@ self.__bx_behaviors.selectMainBehavior();
         const { type, openerFrameId, targetId } = targetInfo;
 
         try {
-          if (
-            type === "page" &&
-            openerFrameId &&
-            opts.frameIdToExecId.has(openerFrameId)
-          ) {
+          if (type === "page" && openerFrameId) {
             await cdp.send("Target.closeTarget", { targetId });
           } else {
             logger.warn("Extra target not closed", { targetInfo });
@@ -1166,42 +1159,6 @@ self.__bx_behaviors.selectMainBehavior();
         },
       );
     }
-  }
-
-  async setupExecContextEvents(
-    cdp: CDPSession,
-    frameIdToExecId: Map<string, number>,
-    opts: WorkerState,
-  ) {
-    await cdp.send("Runtime.enable");
-
-    cdp.on(
-      "Runtime.executionContextCreated",
-      (params: Protocol.Runtime.ExecutionContextCreatedEvent) => {
-        const { id, auxData } = params.context;
-        if (auxData && auxData.isDefault && auxData.frameId) {
-          frameIdToExecId.set(auxData.frameId, id);
-        }
-      },
-    );
-
-    cdp.on(
-      "Runtime.executionContextDestroyed",
-      (params: Protocol.Runtime.ExecutionContextDestroyedEvent) => {
-        const { executionContextId } = params;
-        for (const [frameId, contextId] of frameIdToExecId.entries()) {
-          if (contextId === executionContextId) {
-            frameIdToExecId.delete(frameId);
-            break;
-          }
-        }
-        opts.data.iframeContexts.delete(executionContextId);
-      },
-    );
-
-    cdp.on("Runtime.executionContextsCleared", () => {
-      frameIdToExecId.clear();
-    });
   }
 
   async loadCustomBehaviors(sources: string[]): Promise<[string, FileSources]> {

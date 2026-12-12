@@ -181,8 +181,6 @@ export class Recorder extends EventEmitter {
   pageSeedDepth = 0;
   dedupePagesMinDepth = -1;
 
-  frameIdToExecId: Map<string, number> | null;
-
   shouldSaveStorage = false;
 
   stopping = false;
@@ -215,18 +213,9 @@ export class Recorder extends EventEmitter {
 
     this.browserFetchQ = new PQueue({ concurrency: 1 });
     this.asyncFetchQ = new PQueue({ concurrency: 1 });
-
-    this.frameIdToExecId = null;
   }
 
-  async onCreatePage({
-    cdp,
-    frameIdToExecId,
-  }: {
-    cdp: CDPSession;
-    frameIdToExecId: Map<string, number>;
-  }) {
-    this.frameIdToExecId = frameIdToExecId;
+  async onCreatePage({ cdp }: { cdp: CDPSession }) {
     this.pageFinished = false;
 
     // Fetch
@@ -312,7 +301,7 @@ export class Recorder extends EventEmitter {
   }
 
   hasFrame(frameId: string) {
-    return this.swFrameIds.has(frameId) || this.frameIdToExecId?.has(frameId);
+    return this.swFrameIds.has(frameId);
   }
 
   handleResponseReceived(params: Protocol.Network.ResponseReceivedEvent) {
@@ -1310,9 +1299,6 @@ export class Recorder extends EventEmitter {
   }
 
   async onClosePage() {
-    // Any page-specific handling before page is closed.
-    this.frameIdToExecId = null;
-
     this.pageFinished = true;
   }
 
