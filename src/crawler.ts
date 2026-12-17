@@ -177,7 +177,7 @@ export class Crawler {
   screenshotWriter: WARCWriter | null;
   textWriter: WARCWriter | null;
   domSnapshotWriter: WARCWriter | null;
-  mediaInfoWriter: WARCWriter | null;
+  mediaWriter: WARCWriter | null;
 
   blockRules: BlockRules | null;
   adBlockRules: AdBlockRules | null;
@@ -334,7 +334,7 @@ export class Crawler {
     this.screenshotWriter = null;
     this.textWriter = null;
     this.domSnapshotWriter = null;
-    this.mediaInfoWriter = null;
+    this.mediaWriter = null;
 
     this.blockRules = null;
     this.adBlockRules = null;
@@ -655,7 +655,7 @@ export class Crawler {
         this.createExtraResourceWarcWriter("domsnapshot");
     }
     if (this.params.ytdlpCapture && !this.params.dryRun) {
-      this.mediaInfoWriter = this.createExtraResourceWarcWriter("mediainfo");
+      this.mediaWriter = this.createExtraResourceWarcWriter("media");
     }
 
     await this.loadCrawlState();
@@ -906,12 +906,20 @@ export class Crawler {
         requests,
       });
 
+      if (!this.mediaWriter) {
+        logger.info("Media writer not available; skipping yt-dlp", {
+          url,
+          requests,
+        });
+        return;
+      }
+
       const cookies = await this.browser.cookiesAsNetscapeText();
 
       const toolMetadata = await runYtdlp(
         url,
         requests,
-        this.browser.recorders[0].writer,
+        this.mediaWriter,
         this.downloadsDir,
         cookies,
       );
@@ -920,23 +928,21 @@ export class Crawler {
         toolMetadata,
       };
 
-      if (this.mediaInfoWriter) {
-        const mediaJson = JSON.stringify(mediaInfo);
-        this.mediaInfoWriter.writeNewResourceRecord(
-          {
-            buffer: new TextEncoder().encode(mediaJson),
-            resourceType: "mediainfo",
-            contentType: "application/json",
-            url: url,
-          },
-          {
-            resource: "mediainfo",
-            type: "mediainfo",
-            url: url,
-          },
-          "recorder",
-        );
-      }
+      const mediaJson = JSON.stringify(mediaInfo);
+      this.mediaWriter.writeNewResourceRecord(
+        {
+          buffer: new TextEncoder().encode(mediaJson),
+          resourceType: "mediainfo",
+          contentType: "application/json",
+          url: url,
+        },
+        {
+          resource: "mediainfo",
+          type: "mediainfo",
+          url: url,
+        },
+        "recorder",
+      );
     };
 
     await this.browser.setupPage({ page, cdp });
@@ -2281,8 +2287,8 @@ self.__bx_behaviors.selectMainBehavior();
     if (this.domSnapshotWriter) {
       await this.domSnapshotWriter.flush();
     }
-    if (this.mediaInfoWriter) {
-      await this.mediaInfoWriter.flush();
+    if (this.mediaWriter) {
+      await this.mediaWriter.flush();
     }
   }
 
