@@ -35,7 +35,7 @@ export enum BxFunctionBindings {
   AddLinkBatchFunc = "__bx_addLinkBatch",
   FetchFunc = "__bx_fetch",
   AddToSeenSet = "__bx_addSet",
-  RequestYtdlp = "__bx_request_ytdlp",
+  RequestExternalMediaDownload = "__bx_requestExternalMediaDownload",
 
   InitFlow = "__bx_initFlow",
   NextFlowStep = "__bx_nextFlowStep",

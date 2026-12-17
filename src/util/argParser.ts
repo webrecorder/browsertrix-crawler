@@ -837,9 +837,9 @@ class ArgParser {
           default: false,
         },
 
-        ytdlpCapture: {
+        externalMediaCapture: {
           describe:
-            "If set, runs yt-dlp on supported pages to download additional media",
+            "If set, runs requestExternalMediaDownload behavior from supported pages to download additional media",
           type: "boolean",
           default: true,
         },

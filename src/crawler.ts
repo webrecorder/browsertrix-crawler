@@ -654,7 +654,7 @@ export class Crawler {
       this.domSnapshotWriter =
         this.createExtraResourceWarcWriter("domsnapshot");
     }
-    if (this.params.ytdlpCapture && !this.params.dryRun) {
+    if (this.params.externalMediaCapture && !this.params.dryRun) {
       this.mediaWriter = this.createExtraResourceWarcWriter("media");
     }
 
@@ -893,7 +893,7 @@ export class Crawler {
       });
     };
 
-    const requestYtdlp = async (
+    const requestExternalMediaDownload = async (
       url: string,
       requestsString: string,
       metadataString: string,
@@ -1207,7 +1207,10 @@ self.__bx_behaviors.selectMainBehavior();
       );
     }
 
-    await page.exposeFunction(BxFunctionBindings.RequestYtdlp, requestYtdlp);
+    await page.exposeFunction(
+      BxFunctionBindings.RequestExternalMediaDownload,
+      requestExternalMediaDownload,
+    );
 
     if (this.params.failOnContentCheck) {
       await page.exposeFunction(
