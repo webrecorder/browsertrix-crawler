@@ -1874,16 +1874,16 @@
   resolved "https://registry.yarnpkg.com/@ungap/structured-clone/-/structured-clone-1.2.0.tgz#756641adb587851b5ccb3e095daf27ae581c8406"
   integrity sha512-zuVdFrMJiuCDQUMCzQaD6KL28MjnqqN8XnAqiEq9PNm/hCPTSGfrXCOfwj1ow4LFb/tNymJPwsNbVePc1xFqrQ==
 
-"@webrecorder/wabac@^2.28.0":
-  version "2.28.0"
-  resolved "https://registry.yarnpkg.com/@webrecorder/wabac/-/wabac-2.28.0.tgz#647639d934d693bd00c0ac6d1c9c00499ffcd70b"
-  integrity sha512-teqIZllIp9FeeYLUMfV2E5HzAEX6hqdJybdWJfvE7Oj4tb06PoH5kyE1wr+J7jGj29w0p3G8ENnmIRZwtz2u/A==
+"@webrecorder/wabac@^2.29.0-beta.0":
+  version "2.29.0-beta.0"
+  resolved "https://registry.yarnpkg.com/@webrecorder/wabac/-/wabac-2.29.0-beta.0.tgz#f09dc2243d48dc016e13562ee03d9c7fe0c73388"
+  integrity sha512-28r7hequiWBshop4mlPyJ3LPjCV6oHlyNM6uBOW5G3IrL6bT6tKxKAW5/tYiBCuGzl51cLxQOv41Uz0rop9CoQ==
   dependencies:
     "@peculiar/asn1-ecc" "^2.3.4"
     "@peculiar/asn1-schema" "^2.3.3"
     "@peculiar/x509" "^1.9.2"
     "@types/js-levenshtein" "^1.1.3"
-    "@webrecorder/wombat" "^3.11.2"
+    "@webrecorder/wombat" "^3.11.6"
     acorn "^8.15.0"
     auto-js-ipfs "^2.3.0"
     base64-js "^1.5.1"
@@ -1904,10 +1904,10 @@
     stream-browserify "^3.0.0"
     warcio "^2.4.12"
 
-"@webrecorder/wombat@^3.11.2":
-  version "3.11.2"
-  resolved "https://registry.yarnpkg.com/@webrecorder/wombat/-/wombat-3.11.2.tgz#c0eac21cb66d71751da458dfc0b2773e77aa32e9"
-  integrity sha512-jL2YRheU4YwQaMz2iiaF8KzBCMeOwAzTkVpP3Ul7R4C7Z2A6dBxPkHcgwUiN9lQP3xLIdqtYymeUu0APW4dVuw==
+"@webrecorder/wombat@^3.11.6":
+  version "3.11.6"
+  resolved "https://registry.yarnpkg.com/@webrecorder/wombat/-/wombat-3.11.6.tgz#e4bc77639301535a09c56578759e600624f148c8"
+  integrity sha512-6P2bSsOIQW0TbejYBMHMQ6eqDPey8ZodXB0RdjUduUL0dKWz7p6aAqWnpJQNcblq1k4GCzGNgvfUni0dRAc+Fg==
   dependencies:
     warcio "^2.4.12"
 
@@ -2277,10 +2277,10 @@ browserslist@^4.24.0:
     node-releases "^2.0.59"
     update-browserslist-db "^1.3.4"
 
-browsertrix-behaviors@^0.16.0:
-  version "0.16.0"
-  resolved "https://registry.yarnpkg.com/browsertrix-behaviors/-/browsertrix-behaviors-0.16.0.tgz#4e6ffd6346d3caf8b0e6f7d705e6bf2131f79011"
-  integrity sha512-Y0OGNJ1y0h6RRO8NSl6LRcB0Mehh1UU18H9IYhEAReH5jxstAZeQSorkA3SQwJh1n64E362MKnZ9E/RUvL+WRQ==
+browsertrix-behaviors@^0.17.0-beta.1:
+  version "0.17.0-beta.1"
+  resolved "https://registry.yarnpkg.com/browsertrix-behaviors/-/browsertrix-behaviors-0.17.0-beta.1.tgz#544984f02a43672a64cf670ee28060d09f78afa4"
+  integrity sha512-3y/ntXD9lQwfGfUOO6s6P7sULeyPrshiTA0PVubpYWbIElBNMYJOEYuQizASQzdjr1W6CyawtMEBUpVO4AU1HQ==
   dependencies:
     query-selector-shadow-dom "^1.0.1"
 
