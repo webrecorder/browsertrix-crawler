@@ -836,6 +836,13 @@ class ArgParser {
           type: "boolean",
           default: false,
         },
+
+        externalMediaCapture: {
+          describe:
+            "If set, runs requestExternalMediaDownload behavior from supported pages to download additional media",
+          type: "boolean",
+          default: true,
+        },
       });
   }
 

@@ -398,6 +398,10 @@ Options:
                                             'www.' prefix / scheme do not requir
                                             e a new seed and are always in scope
                                                       [boolean] [default: false]
+      --externalMediaCapture                If set, runs requestExternalMediaDow
+                                            nload behavior from supported pages
+                                            to download additional media
+                                                       [boolean] [default: true]
       --config                              Path to YAML config file
 ```
 
