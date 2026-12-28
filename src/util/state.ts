@@ -105,6 +105,7 @@ export class PageState {
   pageSkipReason: SkippedReason | null = null;
   rateLimitStatus = 0;
   rateLimitedRetryAfter = 0;
+  tempRateLimit = false;
   noRetries = false;
 
   isDirectFetched = false;

@@ -2863,7 +2863,7 @@ self.__bx_behaviors.selectMainBehavior();
       return;
     }
 
-    const { seedId, extraHops } = data;
+    const { seedId, extraHops, tempRateLimit } = data;
 
     if (!seed) {
       logger.error(
@@ -2873,7 +2873,9 @@ self.__bx_behaviors.selectMainBehavior();
       return;
     }
 
-    await this.checkCF(page, logDetails);
+    if (tempRateLimit) {
+      await this.checkTempBlock(page, data, logDetails);
+    }
 
     await this.netIdle(page, logDetails);
 
@@ -3063,29 +3065,14 @@ self.__bx_behaviors.extractLinks(${JSON.stringify(selector)}, ${JSON.stringify(
     }
   }
 
-  async checkCF(page: Page, logDetails: LogDetails) {
-    try {
-      logger.debug("Check CF Blocking", logDetails);
+  async checkTempBlock(page: Page, data: PageState, logDetails: LogDetails) {
+    logger.info("Check Temporary Block, Waiting for Reload...", logDetails);
 
-      while (
-        await timedRun(
-          page.$("div.cf-browser-verification.cf-im-under-attack"),
-          PAGE_OP_TIMEOUT_SECS,
-          "Cloudflare check timed out",
-          logDetails,
-          "general",
-          true,
-        )
-      ) {
-        logger.debug(
-          "Cloudflare Check Detected, waiting for reload...",
-          logDetails,
-        );
-        await sleep(5.5);
-      }
-    } catch (e) {
-      //logger.warn("Check CF failed, ignoring");
-    }
+    await sleep(5.0);
+
+    data.tempRateLimit = false;
+
+    await page.reload();
   }
 
   async queueUrl({

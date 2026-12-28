@@ -41,6 +41,7 @@ import { getColorSchemeIsDark, getStorage } from "./cdpUtils.js";
 import { Readable } from "stream";
 import { createHash } from "crypto";
 import { snapshotToDom } from "./domsnapshot.js";
+import isAntibot from "is-antibot";
 
 const MAX_BROWSER_DEFAULT_FETCH_SIZE = 5_000_000;
 const MAX_TEXT_REWRITE_SIZE = 25_000_000;
@@ -77,6 +78,12 @@ function logNetwork(msg: string, data: any) {
 }
 
 // =================================================================
+enum RewriteResult {
+  RateLimited = -1,
+  NonRewritten = 0,
+  Rewritten = 1,
+}
+
 export type PageInfoValue = {
   status: number;
   mime?: string;
@@ -382,6 +389,13 @@ export class Recorder extends EventEmitter {
     const { redirectResponse, requestId, request, type } = params;
 
     const { headers, method, url } = request;
+
+    if (this.state?.tempRateLimit && this.skipRecordingPage) {
+      if (url === this.pageInfo.url) {
+        logger.debug("Temp Rate Limit, retry recording after reload");
+        this.skipRecordingPage = false;
+      }
+    }
 
     logNetwork("Network.requestWillBeSent", {
       requestId,
@@ -869,6 +883,8 @@ export class Recorder extends EventEmitter {
       reqresp.fetchContinued = true;
     }
 
+    let isPage = false;
+
     if (
       url === this.pageUrl &&
       (!this.pageInfo.ts ||
@@ -897,6 +913,8 @@ export class Recorder extends EventEmitter {
       this.pageInfo.ts = reqresp.ts;
       this.pageInfo.tsStatus = responseStatusCode!;
       this.mainFrameId = params.frameId;
+
+      isPage = true;
     }
 
     if (this.noResponseForStatus(responseStatusCode)) {
@@ -969,7 +987,16 @@ export class Recorder extends EventEmitter {
       }
     }
 
-    const rewritten = await this.rewriteResponse(reqresp, mimeType);
+    const rewritten = await this.rewriteResponse(reqresp, mimeType, isPage);
+
+    if (rewritten === RewriteResult.RateLimited) {
+      this.skipPageInfo = true;
+      await cdp.send("Fetch.failRequest", {
+        requestId,
+        errorReason: "BlockedByResponse",
+      });
+      return true;
+    }
 
     // If page is at dedupePagesMinDepth or higher and HTML is a duplicate,
     // write a revisit record, track pages as a duplicate, and abort the page
@@ -1004,7 +1031,7 @@ export class Recorder extends EventEmitter {
     }
 
     // not rewritten, and not streaming, return false to continue
-    if (!rewritten && !streamingConsume) {
+    if (rewritten == RewriteResult.NonRewritten && !streamingConsume) {
       if (!reqresp.payload) {
         logger.error(
           "Unable to get payload skipping recording",
@@ -1040,6 +1067,39 @@ export class Recorder extends EventEmitter {
     }
 
     return true;
+  }
+
+  isRateLimited(reqresp: RequestResponseInfo, content: string) {
+    // if (this.rateLimitStatusCodes.includes(reqresp.status)) {
+    //   this.markRateLimited(reqresp.status, reqresp.getHeader("Retry-After"));
+    //   return true;
+    // }
+
+    const input: isAntibot.Input = {
+      headers: reqresp.responseHeaders,
+      html: content,
+      url: reqresp.url,
+      statusCode: reqresp.status,
+      status: reqresp.status,
+    };
+
+    const { detected, detection, provider, technique } = isAntibot(input);
+    if (detected) {
+      logger.debug(
+        "Anti-bot Page Detected",
+        { provider, detection, technique },
+        "blocking",
+      );
+      if (technique === "waf" || technique === "captcha") {
+        this.markRateLimited(reqresp.status, reqresp.getHeader("Retry-After"));
+        return true;
+      } else {
+        this.state!.tempRateLimit = true;
+        this.skipRecordingPage = true;
+      }
+    }
+
+    return false;
   }
 
   addAsyncFetch(opts: AsyncFetchOptions) {
@@ -1105,10 +1165,6 @@ export class Recorder extends EventEmitter {
         // ignore
         logger.debug("Redirect check error", e, "recorder");
       }
-    }
-
-    if (this.rateLimitStatusCodes.includes(reqresp.status)) {
-      this.markRateLimited(reqresp.status, reqresp.getHeader("Retry-After"));
     }
   }
 
@@ -1385,12 +1441,16 @@ export class Recorder extends EventEmitter {
     return false;
   }
 
-  async rewriteResponse(reqresp: RequestResponseInfo, contentType: string) {
-    const { url, extraOpts, payload, status } = reqresp;
+  async rewriteResponse(
+    reqresp: RequestResponseInfo,
+    contentType: string,
+    isPage = false,
+  ): Promise<RewriteResult> {
+    const { url, extraOpts, payload } = reqresp;
 
     // don't rewrite if payload is missing or too big
     if (!payload || !payload.length || payload.length > MAX_TEXT_REWRITE_SIZE) {
-      return false;
+      return RewriteResult.NonRewritten;
     }
 
     contentType = contentType.toLowerCase();
@@ -1411,6 +1471,11 @@ export class Recorder extends EventEmitter {
         break;
 
       case "text/html":
+        if (isPage && this.isRateLimited(reqresp, payload.toString())) {
+          return RewriteResult.RateLimited;
+        }
+      // fallthrough
+
       case "application/json":
       case "text/javascript":
       case "application/javascript":
@@ -1418,22 +1483,6 @@ export class Recorder extends EventEmitter {
         const rw = getCustomRewriter(url, isHTMLMime(contentType));
 
         string = payload.toString();
-
-        for (const rule of this.rateLimitCustomRules) {
-          if (
-            (rule.status === 0 || rule.status === status) &&
-            string.search(rule.regex) >= 0
-          ) {
-            const retryAfter = reqresp.getHeader("Retry-After");
-            logger.debug(
-              "Rate Limited By Custom Rule",
-              { rule: rule.regex.toString(), retryAfter },
-              "recorder",
-            );
-            this.markRateLimited(status, retryAfter);
-            return false;
-          }
-        }
 
         if (rw) {
           newString = rw.rewrite(string, { live: true, save: extraOpts });
@@ -1443,7 +1492,7 @@ export class Recorder extends EventEmitter {
     }
 
     if (!newString) {
-      return false;
+      return RewriteResult.NonRewritten;
     }
 
     if (newString !== string) {
@@ -1455,10 +1504,10 @@ export class Recorder extends EventEmitter {
       );
       reqresp.payload = encoder.encode(newString);
       reqresp.isRemoveRange = true;
-      return true;
-    } else {
-      return false;
+      return RewriteResult.Rewritten;
     }
+
+    return RewriteResult.NonRewritten;
   }
 
   isEssentialResource(resourceType: string, contentType: string) {
