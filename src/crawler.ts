@@ -3068,11 +3068,11 @@ self.__bx_behaviors.extractLinks(${JSON.stringify(selector)}, ${JSON.stringify(
   async checkTempBlock(page: Page, data: PageState, logDetails: LogDetails) {
     logger.info("Check Temporary Block, Waiting for Reload...", logDetails);
 
-    await sleep(5.0);
+    await sleep(15.0);
 
     data.tempRateLimit = false;
 
-    await page.reload();
+    //await page.reload();
   }
 
   async queueUrl({
